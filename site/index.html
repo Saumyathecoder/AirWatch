@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f7f2">
+  <meta name="description" content="Explore hourly carbon monoxide estimates using historical Italian air quality readings. Compare a regression model with measured values or analyze a CSV locally.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+  <title>AirWatch · Carbon monoxide estimator</title>
+  <link rel="icon" href="./assets/mark.svg">
+  <link rel="preload" href="./assets/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link href="./style.css" rel="stylesheet">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <a class="brand" href="#estimator"><img src="./assets/mark.svg" width="38" height="38" alt="">AirWatch</a>
+    <nav aria-label="Main pages">
+      <a href="#estimator" aria-current="page">Estimator</a>
+      <a href="#batch">Batch analysis</a>
+      <a href="#report">Model report</a>
+    </nav>
+    <a class="btn repo" href="https://github.com/Saumyathecoder/AirWatch" target="_blank" rel="noopener">GitHub <i data-icon="arrow-up-right"></i></a>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>AirWatch runs the model locally. Please enable JavaScript to use it.</noscript>
+  <p role="alert" id="failure" hidden>Unable to load the model. Reload this page or serve the site folder with an HTTP server.</p>
+  <div id="estimator" class="page">
+    <section class="hero">
+      <img class="valley" src="./assets/valley.webp" alt="" fetchpriority="high">
+      <div class="intro">
+        <h1><span class="signal"></span> Carbon monoxide estimate <button class="plain" data-open="about" aria-label="About the estimate"><i data-icon="info"></i></button></h1>
+        <div class="metric" aria-live="polite"><strong id="estimate">—</strong> <span>mg/m³</span></div>
+        <div id="comparison">Loading the local model…</div>
+        <div class="row hero-actions">
+          <button class="btn green" id="explain"><i data-icon="chart-no-axes-combined"></i>Explain estimate</button>
+          <button class="btn glass" id="shuffle"><i data-icon="shuffle"></i>New sample</button>
+        </div>
+      </div>
+      <div class="place"><i data-icon="map-pin"></i><span id="sample-info">Italy · Historical sample</span></div>
+    </section>
+    <div class="cards">
+      <section class="panel sensors">
+        <div class="panel-head">
+          <h2><i data-icon="sliders-horizontal"></i><span id="sensor-title">Sensor readings</span></h2>
+          <button class="plain reset" id="reset"><i data-icon="rotate-ccw"></i>Reset</button>
+        </div>
+        <div id="inputs" class="inputs"></div>
+        <div class="below">
+          <label class="check"><input type="checkbox" id="linked" checked>Link benzene and S2 sliders</label>
+          <button class="plain" data-open="readings"><i data-icon="circle-help"></i>Input guide</button>
+        </div>
+        <p id="input-message" role="status" hidden></p>
+      </section>
+      <section class="panel profile" aria-labelledby="hourly">
+        <div class="panel-head">
+          <h2 id="hourly"><i data-icon="activity"></i>Daily profile</h2>
+          <div class="date-selector">
+            <button id="previous" class="plain" aria-label="Previous sample day"><i data-icon="chevron-left"></i></button>
+            <label class="date-label"><i data-icon="calendar-days"></i><span id="date-label"></span><select aria-label="Sample date" id="date"></select></label>
+            <button id="next" class="plain" aria-label="Next sample day"><i data-icon="chevron-right"></i></button>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i class="stroke"></i>Estimated</span><span><i class="stroke measured"></i>Measured</span><span>CO · mg/m³</span>
+        </div>
+        <div id="plot" class="plot">
+          <svg id="trace" aria-hidden="true"></svg>
+          <input type="range" min="0" max="23" step="1" value="10" id="hour" aria-label="Select hour on the daily chart">
+        </div>
+        <div class="summary" aria-live="polite">
+          <div><small>Selected hour</small><b id="time">—</b></div>
+          <div><small>Estimated</small><b id="chosen">—</b></div>
+          <div><small>Measured</small><b id="actual">—</b></div>
+        </div>
+        <div class="below chart-foot"><span id="profile-hint">Select an hour to load its readings.</span><button id="download-day" class="plain"><i data-icon="download"></i>CSV</button></div>
+      </section>
+    </div>
+    <div class="caption">Historical data from the <a href="https://archive.ics.uci.edu/dataset/360/air+quality">UCI Air Quality dataset</a>. Estimates are for learning and research only.</div>
+  </div>
+  <div id="batch" class="page" hidden>
+    <section class="hero short">
+      <img class="valley" src="./assets/valley.webp" alt="">
+      <div class="intro"><div class="eyebrow">CSV workspace</div><h1>Batch analysis</h1><p>Estimate CO for up to 10,000 rows. Your file stays in your browser.</p></div>
+    </section>
+    <section class="panel stack">
+      <div class="panel-head"><h2><i data-icon="file-spreadsheet"></i>Analyze readings</h2>
+      <a href="./example.csv" download class="plain"><i data-icon="file-down"></i>Get sample CSV</a></div>
+      <div id="drop"><i data-icon="cloud-upload"></i><h3>Drop a CSV file here</h3><p>Comma or semicolon separated · Up to 3 MB</p>
+        <div class="row"><button class="btn green" id="browse">Choose file</button><button class="btn" id="example">Try sample</button></div>
+        <input type="file" id="upload" accept=".csv,text/csv" hidden>
+      </div>
+      <p>Include all eight columns from the <button class="plain" data-open="readings">input guide</button> in any order. Additional columns are ignored. Missing or invalid rows are flagged individually.</p>
+      <div id="batch-message" role="status"></div>
+      <section id="results" hidden>
+        <div class="panel-head"><h2 id="file-title">Results</h2><button id="save-results" class="btn green"><i data-icon="download"></i>Download results</button></div>
+        <p id="file-summary"></p>
+        <div class="scroll"><table><thead><tr><th>CSV line</th><th>CO (mg/m³)</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+      </section>
+    </section>
+  </div>
+  <div id="report" class="page" hidden>
+    <section class="hero short">
+      <img class="valley" src="./assets/valley.webp" alt="">
+      <div class="intro"><div class="eyebrow">Model report</div><h1>Inside AirWatch</h1><p>Eight inputs and a robust regression model estimate the same hour’s carbon monoxide concentration.</p></div>
+    </section>
+    <section class="panel stack">
+      <div class="panel-head"><h2><i data-icon="chart-column"></i>Model comparison</h2><a class="plain" href="https://github.com/Saumyathecoder/AirWatch/blob/master/ml/train.py">Training code<i data-icon="arrow-up-right"></i></a></div>
+      <p id="performance"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>Model</th><th>Validation MAE</th><th>2005 MAE</th><th>2005 RMSE</th><th>2005 R²</th></tr></thead><tbody id="benchmarks"></tbody>
+      </table></div>
+      <p>MAE is the average absolute error in mg/m³. RMSE gives larger misses more weight. Lower is better for both. R² compares the model with predicting the period’s mean, with 1 indicating a perfect fit.</p>
+    </section>
+    <div class="cards report-cards">
+      <section class="panel stack"><h2><i data-icon="layers-3"></i>From sensors to CO</h2>
+        <p>AirWatch started as Saumya Joshi’s first machine learning project in July 2025. This edition replaces a server-side random forest with a small, inspectable model that runs in the browser.</p>
+        <p>The model compresses large values with a logarithm and standardizes the eight inputs. Huber regression reduces the influence of unusually large errors. Its output is transformed back to mg/m³ and floored at zero.</p>
+        <p>The <a href="https://doi.org/10.24432/C59K5F">UCI Air Quality data</a> are hourly readings from one Italian monitoring site. The estimator features the 14 complete days in the 2005 evaluation period.</p>
+      </section>
+      <section class="panel stack"><h2><i data-icon="flask-conical"></i>How we tested it</h2>
+        <p>We removed missing readings and the −200 placeholder, leaving 6,941 usable hours. For each month from June to December 2004, we trained on earlier months and validated on that month. Each month has equal weight in validation MAE.</p>
+        <p>We fit each final model on 4,991 hours from 2004. The 1,950 later observations span January to April 2005. We revisited model choice after reviewing an earlier comparison on this period, so the 2005 results are retrospective.</p>
+        <p>Sensor drift, location and unusual combinations can change the error. Use AirWatch only as a research demo. It cannot issue safety alerts, predict future hours or measure current outdoor air.</p>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="wrap"><span>AirWatch <span aria-hidden="true">/</span> by <a href="https://github.com/Saumyathecoder">Saumya Joshi</a></span><a href="https://github.com/Saumyathecoder/AirWatch#data-and-credits">Data &amp; credits <i data-icon="arrow-up-right"></i></a></footer>
+<dialog id="detail"><div class="panel-head"><h2>What shaped this estimate?</h2><button class="plain close" aria-label="Close"><i data-icon="x"></i></button></div>
+  <p id="breakdown"></p><div id="effects"></div>
+  <p>Each bar shows how an input moves the model from its baseline. Benzene and S2 move together in the training data, so they share one bar. These contributions explain the model’s calculation. They do not establish physical causes.</p>
+</dialog>
+<dialog id="about"><div class="panel-head"><h2>About the estimate</h2><button class="plain close" aria-label="Close"><i data-icon="x"></i></button></div>
+  <p>AirWatch estimates hourly carbon monoxide (CO) in milligrams per cubic meter using historical sensor and gas readings. The measured value is the reference instrument’s CO reading for that hour.</p>
+  <p>Edit a reading to run a custom estimate. Choose an hour on the chart or press Reset to return to the recorded sample. Your inputs stay on this device.</p>
+  <p>This is a historical research demo. It cannot monitor current conditions or determine whether the air is safe.</p>
+</dialog>
+<dialog id="readings"><div class="panel-head"><h2>Input guide</h2><button class="plain close" aria-label="Close"><i data-icon="x"></i></button></div>
+  <p>The five PT08 channels are raw device responses. The other three inputs are gas concentrations. Use equivalent readings from the same hour.</p>
+  <div class="scroll"><table><thead><tr><th>CSV column</th><th>Reading</th><th>Training range</th></tr></thead><tbody id="dictionary"></tbody></table></div>
+  <p>The linked sliders use a curve fitted to the 2004 readings to keep benzene and S2 consistent. You can still type values independently. CSV inputs are never adjusted.</p>
+</dialog>
+</body>
+</html>
